@@ -53,45 +53,38 @@ export default function SwipePage() {
   // Current track tracking
   const [currentTrack, setCurrentTrack] = useState<SimplifiedTrack | null>(null);
   
+  // Playlist/context tracking
+  const [playlistId, setPlaylistId] = useState<string | null>(null);
+  const [playlistName, setPlaylistName] = useState<string>('Liked Songs');
+  const [isPlaylist, setIsPlaylist] = useState(false);
+  
   // Review functionality
   const [reviewDecisions, setReviewDecisions] = useState<ReviewDecision[]>([]);
   const [pendingDecisions, setPendingDecisions] = useState<ReviewDecision[]>([]);
   const [showReviewModal, setShowReviewModal] = useState(false);
   const [currentIndex, setCurrentIndex] = useState(0);
 
-  // Redirect if not authenticated
-  useEffect(() => {
-    if (status === 'unauthenticated') {
-      router.push('/');
-    }
-  }, [status, router]);
-
-  // Load settings from localStorage
-  useEffect(() => {
-    const savedSettings = localStorage.getItem('spotify-cleaner-settings');
-    if (savedSettings) {
-      setSettings({ ...DEFAULT_SETTINGS, ...JSON.parse(savedSettings) });
-    }
-  }, []);
-
-  // Fetch user profile
-  useEffect(() => {
-    if (session) {
-      fetch('/api/spotify/me')
-        .then(res => res.json())
-        .then(data => setProfile(data))
-        .catch(console.error);
-    }
-  }, [session]);
-
-  // Fetch tracks
-  const fetchTracks = useCallback(async (newOffset: number = 0, append: boolean = false) => {
+  // Fetch tracks - MUST be defined before any useEffect that uses it
+  const fetchTracks = useCallback(async (newOffset: number = 0, append: boolean = false, usePlaylistId?: string | null) => {
     if (!session) return;
 
     try {
       setError(null);
+      
+      // Determine which API to call - use the passed parameter or fall back to state
+      const targetPlaylistId = usePlaylistId !== undefined ? usePlaylistId : playlistId;
+      const targetIsPlaylist = usePlaylistId !== undefined ? !!usePlaylistId : isPlaylist;
+      
+      let apiUrl = '/api/spotify/liked';
+      if (targetIsPlaylist && targetPlaylistId) {
+        apiUrl = `/api/spotify/playlist/${targetPlaylistId}`;
+        console.log('Fetching tracks from playlist:', targetPlaylistId);
+      } else {
+        console.log('Fetching tracks from liked songs');
+      }
+      
       const response = await fetch(
-        `/api/spotify/liked?limit=50&offset=${newOffset}&sort=${sortBy}`
+        `${apiUrl}?limit=50&offset=${newOffset}&sort=${sortBy}`
       );
       
       if (!response.ok) {
@@ -113,14 +106,68 @@ export default function SwipePage() {
     } finally {
       setLoading(false);
     }
-  }, [session, sortBy]);
+  }, [session, sortBy, isPlaylist, playlistId]);
 
-  // Initial load
+  // Redirect if not authenticated
   useEffect(() => {
-    if (session && loading) {
-      fetchTracks(0, false);
+    if (status === 'unauthenticated') {
+      router.push('/');
+    }
+  }, [status, router]);
+
+  // Read URL parameters on mount and trigger fetch
+  useEffect(() => {
+    if (typeof window !== 'undefined' && session) {
+      const params = new URLSearchParams(window.location.search);
+      const playlistParam = params.get('playlist');
+      const nameParam = params.get('name');
+      
+      // Determine context first
+      let isPlaylistMode = false;
+      let currentPlaylistId = null;
+      let currentPlaylistName = 'Liked Songs';
+      
+      if (playlistParam) {
+        if (playlistParam === 'liked') {
+          isPlaylistMode = false;
+          currentPlaylistName = 'Liked Songs';
+        } else {
+          isPlaylistMode = true;
+          currentPlaylistId = playlistParam;
+          currentPlaylistName = nameParam ? decodeURIComponent(nameParam) : 'Playlist';
+        }
+      }
+      
+      // Update state for UI
+      setIsPlaylist(isPlaylistMode);
+      setPlaylistId(currentPlaylistId);
+      setPlaylistName(currentPlaylistName);
+      
+      // Trigger initial fetch with the correct playlist ID passed directly
+      if (loading) {
+        console.log('Initializing fetch with playlist:', currentPlaylistId);
+        fetchTracks(0, false, currentPlaylistId);
+      }
     }
   }, [session, loading, fetchTracks]);
+
+  // Load settings from localStorage
+  useEffect(() => {
+    const savedSettings = localStorage.getItem('spotify-cleaner-settings');
+    if (savedSettings) {
+      setSettings({ ...DEFAULT_SETTINGS, ...JSON.parse(savedSettings) });
+    }
+  }, []);
+
+  // Fetch user profile
+  useEffect(() => {
+    if (session) {
+      fetch('/api/spotify/me')
+        .then(res => res.json())
+        .then(data => setProfile(data))
+        .catch(console.error);
+    }
+  }, [session]);
 
   // Refetch when sort changes
   useEffect(() => {
@@ -325,7 +372,10 @@ export default function SwipePage() {
   }, [pendingDecisions, settings.addToKeepPlaylist, handleApplyChanges]);
 
   if (status === 'loading' || loading) {
-    return <Loading message="Loading your liked songs..." />;
+    const loadingMessage = playlistName 
+      ? `Loading ${playlistName.toLowerCase()}...`
+      : 'Loading your library...';
+    return <Loading message={loadingMessage} />;
   }
 
   if (error) {
@@ -370,6 +420,7 @@ export default function SwipePage() {
           sortBy={sortBy}
           onSortChange={setSortBy}
           onSettingsClick={() => setShowSettings(true)}
+          playlistName={playlistName}
         />
       
       <SwipeDeck

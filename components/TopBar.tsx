@@ -2,7 +2,8 @@
 
 import { useState } from 'react';
 import { useSession, signOut } from 'next-auth/react';
-import { User, LogOut, Settings } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import { User, LogOut, Settings, ArrowLeft } from 'lucide-react';
 import Image from 'next/image';
 
 interface TopBarProps {
@@ -10,19 +11,35 @@ interface TopBarProps {
   sortBy: 'oldest' | 'newest' | 'random';
   onSortChange: (sort: 'oldest' | 'newest' | 'random') => void;
   onSettingsClick: () => void;
+  playlistName?: string;
 }
 
-export function TopBar({ totalTracks, sortBy, onSortChange, onSettingsClick }: TopBarProps) {
+export function TopBar({ totalTracks, sortBy, onSortChange, onSettingsClick, playlistName }: TopBarProps) {
   const { data: session } = useSession();
+  const router = useRouter();
   const [showProfileMenu, setShowProfileMenu] = useState(false);
 
   if (!session?.user) return null;
 
+  const handleSelectPlaylist = () => {
+    window.location.href = '/select';
+  };
+
   return (
     <div className="bg-gray-800/90 backdrop-blur-sm border-b border-gray-700 p-4">
       <div className="max-w-4xl mx-auto flex items-center justify-between">
-        {/* Left side - Profile */}
+        {/* Left side - Back button and Profile */}
         <div className="flex items-center space-x-3">
+          {/* Back button */}
+          <button
+            onClick={handleSelectPlaylist}
+            className="flex items-center space-x-2 px-3 py-2 hover:bg-gray-700 rounded-lg transition-colors text-gray-300 relative z-50"
+            title="Select a different playlist"
+          >
+            <ArrowLeft className="w-4 h-4" />
+            <span className="text-sm font-medium">Select Playlist</span>
+          </button>
+
           <div className="relative">
             <button
               onClick={() => setShowProfileMenu(!showProfileMenu)}
@@ -63,9 +80,9 @@ export function TopBar({ totalTracks, sortBy, onSortChange, onSettingsClick }: T
 
         {/* Center - Title and count */}
         <div className="flex flex-col items-center">
-          <h1 className="text-lg font-semibold text-white">Spotify Cleaner</h1>
+          <h1 className="text-lg font-semibold text-white">{playlistName || 'Spotify Cleaner'}</h1>
           <span className="text-sm text-gray-400">
-            {totalTracks.toLocaleString()} liked songs
+            {totalTracks.toLocaleString()} tracks
           </span>
         </div>
 

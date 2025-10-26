@@ -5,7 +5,7 @@ import { Music } from 'lucide-react';
 
 export function Loading({ message = 'Loading...' }: { message?: string }) {
   return (
-    <div className="flex-1 flex items-center justify-center">
+    <div className="min-h-screen flex items-center justify-center">
       <div className="text-center">
         <motion.div
           animate={{ rotate: 360 }}

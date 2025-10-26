@@ -11,7 +11,7 @@ export default function HomePage() {
 
   useEffect(() => {
     if (session) {
-      router.push('/swipe');
+      router.push('/select');
     }
   }, [session, router]);
 
@@ -30,7 +30,7 @@ export default function HomePage() {
           <Music className="w-16 h-16 mx-auto text-green-400 mb-4" />
           <h1 className="text-3xl font-bold text-white mb-2">Spotify Cleaner</h1>
           <p className="text-gray-300">
-            Clean up your Liked Songs with a Tinder-style swipe interface
+            Clean up your playlists with a Tinder-style swipe interface
           </p>
         </div>
 

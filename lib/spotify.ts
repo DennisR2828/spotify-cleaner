@@ -70,22 +70,25 @@ export async function spotifyFetch<T = any>(
 }
 
 export function simplifyTrack(track: any) {
+  // Handle both liked tracks and playlist tracks structure
+  const trackData = track.track || track;
+  
   // Get the largest available image (usually index 0 is largest)
-  const images = track.track.album?.images || [];
+  const images = trackData.album?.images || [];
   const imageUrl = images.length > 0 ? images[0].url : null;
   
   // Debug log to see what we're getting
   if (process.env.NODE_ENV === 'development') {
-    console.log(`Track: ${track.track.name}, Images:`, images.map((img: any) => img.url));
+    console.log(`Track: ${trackData.name}, Images:`, images.map((img: any) => img.url));
   }
   
   return {
-    id: track.track.id,
-    uri: track.track.uri,
-    name: track.track.name,
-    artistsText: track.track.artists.map((a: any) => a.name).join(', '),
+    id: trackData.id,
+    uri: trackData.uri,
+    name: trackData.name,
+    artistsText: trackData.artists.map((a: any) => a.name).join(', '),
     image: imageUrl,
-    added_at: track.added_at,
+    added_at: track.added_at || track.addedAt,
   };
 }
 
